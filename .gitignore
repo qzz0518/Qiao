@@ -5,10 +5,10 @@ Package.resolved
 DerivedData/
 
 # Local build artifacts
-DoubaoHotkeyBridge.app/
+Qiao.app/
 *.app/
 
-# Runtime logs
+# Logs from the old install script
 logs/
 *.log
 
@@ -16,3 +16,6 @@ logs/
 *.xcuserstate
 *.xcworkspace/xcuserdata/
 *.xcodeproj/xcuserdata/
+
+# Release output when the external disk is not mounted
+dist/

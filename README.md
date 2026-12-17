@@ -1,209 +1,141 @@
-# Doubao Hotkey Bridge
+<div align="center">
+  <img src="Resources/Screenshots/app-icon-rounded.png" width="128" alt="Qiao 图标：一只竖着耳朵的白兔" />
+  <h1>Qiao（敲）</h1>
+  <p><strong>把鼠标按键发出的快捷键，换成豆包语音输入认得的按键。</strong></p>
+  <p>macOS 菜单栏小工具，原名 Doubao Hotkey Bridge。</p>
+  <p>
+    <img src="https://img.shields.io/badge/macOS-14%2B-black?style=flat-square&logo=apple" alt="macOS 14+" />
+    <a href="https://x.com/zerah_eth"><img src="https://img.shields.io/badge/follow-%40zerah__eth-111111?style=flat-square&logo=x&logoColor=white" alt="在 X 关注 @zerah_eth" /></a>
+  </p>
+</div>
 
-Doubao Hotkey Bridge 是一个 macOS 状态栏小工具，用来把 Logitech Options+ 发出的快捷键转换成另一个快捷键。
+<p align="center">
+  <img src="Resources/Screenshots/settings.png" width="760" alt="设置窗口：左边是兔子和当前映射 ⌘O → ⌃⌃，右边录制触发快捷键和输出快捷键，调整重复次数、按下时长和间隔" />
+</p>
 
-它最初用于解决这个场景：
+名字取「敲」和「桥」：替你敲下按键，在两个快捷键之间搭一座桥。
 
-- 豆包语音输入只能设置 `fn`、`command`、`option`、`control` 这类修饰键或组合键。
-- Logitech Options+ 可以给鼠标按钮发送复杂快捷键，但直接发送单独 `Control` 时，豆包不一定能识别。
-- 本工具监听一个普通全局快捷键，例如 `Command + O`，然后模拟输出两次左 `Control`，从而触发豆包“免按模式”。
+## 为什么需要它
+
+- 豆包语音输入的快捷键只能设成 `fn`、`Command`、`Option`、`Control` 这类修饰键。
+- Logitech Options+ 能让鼠标按键发送组合键，但直接发送单独的 `Control` 时，豆包不一定认。
+- Qiao 监听一个普通的全局快捷键（默认 `⌘O`），收到后连按两次左 `Control`，正好触发豆包的「免按模式」。
 
 ## 功能
 
-- 常驻 macOS 状态栏，不占 Dock。
-- 可在设置界面配置触发快捷键。
-- 可配置输出快捷键，包括纯修饰键，例如单独 `Control`。
-- 可配置输出次数、按下时长、输出间隔。
-- 默认适配豆包语音输入：
-  - 触发：`Command + O`
-  - 输出：左 `Control`
-  - 输出次数：`2`
-  - 按下时长：`50 ms`
-  - 输出间隔：`10 ms`
+- 常驻菜单栏，不占程序坞。触发时兔子眨一下眼；没权限或快捷键被占用时图标变灰。
+- 点一下、按下组合键就能录快捷键。输出可以是单独一个修饰键，比如 `⌃`。
+- 输出次数、按下时长、间隔都能调，改完立即生效。
+- 可以隐藏菜单栏图标；登录时自动启动。
+- 浅色、深色外观都适配。
 
 ## 安装
 
-在项目目录执行：
+需要 macOS 14 或更高版本。
+
+在 [Releases](https://github.com/qzz0518/doubao-hotkey-bridge/releases) 下载 DMG，把 Qiao 拖进「应用程序」。安装包是经 Apple 公证的 Universal 2 版本。
+
+第一次打开时，Qiao 会把自己加进登录项，之后登录自动启动；不需要的话在「通用 → 登录时启动」关掉。
+
+也可以从源码安装：
 
 ```sh
-./scripts/install-launch-agent.sh
+./scripts/install.sh
 ```
 
-脚本会完成这些操作：
+它会编译、装到 `/Applications`（没有写权限时装到 `~/Applications`），然后打开 Qiao。钥匙串里有 Developer ID 证书时会用它签名，重装后辅助功能权限不会失效。
 
-- 使用 SwiftPM 编译 release 版本。
-- 打包生成 `DoubaoHotkeyBridge.app`。
-- 优先安装到 `/Applications/DoubaoHotkeyBridge.app`。
-- 如果没有权限写入 `/Applications`，则安装到 `~/Applications/DoubaoHotkeyBridge.app`。
-- 创建当前用户的 LaunchAgent，让应用登录后自动启动。
+### 从 Doubao Hotkey Bridge 升级
 
-安装后，菜单栏会出现 `⌃⌃` 图标。
+Qiao 第一次启动时会沿用旧版的快捷键设置。旧版要手动移除：运行 `./scripts/install.sh` 会自动停掉并删除旧的 LaunchAgent 和 `DoubaoHotkeyBridge.app`；用 DMG 安装的话，先运行一次 `./scripts/uninstall.sh`，或者自己删掉 `~/Library/LaunchAgents/com.local.doubao-hotkey-bridge.plist` 和旧 App。新 App 要重新授予辅助功能权限。
 
 ## 使用
 
-1. 在 Logitech Options+ 中，把鼠标按钮设置为键盘快捷键：
-
-   ```text
-   Command + O
-   ```
-
-2. 在豆包语音输入中，把免按模式快捷键设置为：
-
-   ```text
-   左 Control
-   ```
-
-3. 点击菜单栏 `⌃⌃`，打开设置。
-
-4. 保持默认配置，或按需修改：
-
-   ```text
-   触发快捷键：Command + O
-   输出快捷键：Control + 无，仅修饰键
-   输出次数：2
-   按下时长：50 ms
-   间隔：10 ms
-   ```
-
-5. 点击“保存并重启监听”。
-
-## 权限
-
-本工具需要 macOS 辅助功能权限来发送键盘事件。
-
-打开：
-
-```text
-系统设置 -> 隐私与安全性 -> 辅助功能
-```
-
-然后允许：
-
-```text
-DoubaoHotkeyBridge
-```
-
-如果刚更新或重新安装应用后失效，可以把权限开关关掉再打开，然后在菜单栏中点击：
-
-```text
-⌃⌃ -> 重启监听
-```
+1. 在 Logitech Options+ 里，把鼠标按键设为键盘快捷键 `⌘O`。
+2. 在豆包语音输入里，把免按模式的快捷键设为左 `Control`。
+3. 第一次打开 Qiao 时，按「权限」页的三步授予辅助功能权限。
+4. 默认设置就是 `⌘O → ⌃⌃`，不用再改。想换的话，在「快捷键」页点一下录制框，按下新的组合键；按 `⎋` 取消。
 
 ## 设置说明
 
 ### 触发快捷键
 
-这是 Logitech Options+ 需要发送的快捷键。
+Logitech Options+ 要发送的那个组合键，默认 `⌘O`。
 
-默认使用：
-
-```text
-Command + O
-```
-
-如果 `Command + O` 在某些前台应用里冲突，可以改用更冷门的组合键：
-
-```text
-Command + Option + O
-Command + Option + Shift + O
-Control + Option + Command + O
-```
-
-不建议使用 `Command + V`、`Command + L` 这类常见应用快捷键。
+- 要包含一个普通按键。除 F1–F20 外，还要带上 `⌘`、`⌥` 或 `⌃`，免得占掉正常打字。
+- `⌘O` 在某些 App 里冲突时，可以换成更冷门的组合，比如 `⌥⌘O`、`⌃⌥⌘O`。
+- 不建议用 `⌘V`、`⌘L` 这类常用快捷键。
+- 快捷键被别的 App 占用时，「快捷键」页顶部会提示。
 
 ### 输出快捷键
 
-这是工具收到触发快捷键后模拟发送的目标快捷键。
-
-如果豆包设置的是左 `Control`，这里应配置为：
-
-```text
-Control + 无，仅修饰键
-```
-
-因为豆包免按模式要求“双击开始说话”，所以输出次数通常设置为 `2`。
+Qiao 替你按下的按键。豆包设为左 `Control` 时，在录制框里单独按一下 `Control` 就行。免按模式要「双击开始说话」，所以重复次数是 `2`。
 
 ### 时长和间隔
 
-默认参数：
+默认按下 `50 ms`、间隔 `10 ms`。目标 App 没反应时，两项都调到 `100 ms` 试试。
 
-```text
-按下时长：50 ms
-间隔：10 ms
-```
+## 隐藏菜单栏图标
 
-如果目标应用没有识别到输出键，可以尝试把两项都调到 `100 ms`。
+在「通用」里打开「隐藏状态栏图标」，Qiao 会继续在后台工作。想改回来时，在访达或聚焦搜索里再次打开 Qiao，设置窗口会弹出来。
+
+## 权限
+
+Qiao 需要辅助功能权限来发送键盘事件：「系统设置 → 隐私与安全性 → 辅助功能」，打开 Qiao 的开关。
+
+更新或重装后失效时，把开关关掉再打开，然后在「通用」里点「重启监听」，或者在菜单栏点兔子 → 重启监听。
 
 ## 开发
 
-构建：
-
 ```sh
-./scripts/build.sh
+./scripts/build.sh      # 编译 release
+./scripts/make-app.sh   # 编译并打包 Qiao.app（本机架构，临时签名）
+./scripts/run.sh        # 直接运行可执行文件（没有 App 包，权限会算在终端头上）
+./scripts/release.sh    # 发版：Universal 2、Developer ID 签名、公证、带背景的 DMG
 ```
 
-直接运行：
+`release.sh` 要求工作区干净，公证凭据用钥匙串里 `notarytool store-credentials` 存的配置（默认名 `Charker-Notary`，可用 `NOTARY_PROFILE` 改）。产物在 `/Volumes/WD4T/DevCache/qiao/dist`，外置盘不在时放 `dist/`。
+
+`--preview <shortcut|general|permission|about> [--appearance light|dark]` 只打开对应页面，不注册快捷键也不发送按键，用来截图。
+
+换图标：替换 `Resources/AppIcon-artwork.png`，然后执行
 
 ```sh
-./scripts/run.sh
+swift scripts/make-icon.swift Resources/AppIcon-artwork.png \
+  Resources/AppIcon.png Resources/AppIcon.icns Resources/Screenshots/app-icon-rounded.png
 ```
 
-安装并开机启动：
-
-```sh
-./scripts/install-launch-agent.sh
-```
-
-卸载：
-
-```sh
-./scripts/uninstall-launch-agent.sh
-```
+DMG 背景由 `swift scripts/make-dmg-background.swift Resources/DMG/background.png` 画出：浅蓝天空，兔子从 App 两跳跳进「应用程序」。
 
 ## 项目结构
 
 ```text
-Package.swift
-Sources/DoubaoHotkeyBridge/main.swift
-scripts/build.sh
-scripts/run.sh
-scripts/install-launch-agent.sh
-scripts/uninstall-launch-agent.sh
+Sources/Qiao/
+  Engine.swift                 快捷键模型、配置、监听与按键发送
+  AppModel.swift               设置窗口和菜单栏共用的状态
+  LoginItem.swift              登录时启动
+  AppDelegate.swift            启动参数、重新打开时的行为
+  StatusItemController.swift   菜单栏兔子和菜单
+  Design/                      颜色、组件、菜单栏图标
+  Settings/                    设置窗口、各个页面、快捷键录制
+Resources/                     Info.plist、图标、DMG 背景、截图
+scripts/                       编译、打包、发版、安装、卸载
 ```
 
 ## 日志
 
-运行日志位于：
-
 ```text
-~/Library/Logs/DoubaoHotkeyBridge/bridge.log
+~/Library/Logs/Qiao/qiao.log
 ```
 
-安装脚本 stdout/stderr 日志位于项目本地：
-
-```text
-logs/stdout.log
-logs/stderr.log
-```
-
-这些日志不会提交到 Git。
+「通用 → 运行日志」可以直接在访达里打开。
 
 ## 卸载
 
+把 Qiao 拖进废纸篓即可，登录项会随 App 一起失效。或者运行：
+
 ```sh
-./scripts/uninstall-launch-agent.sh
+./scripts/uninstall.sh
 ```
 
-该脚本会移除：
-
-- LaunchAgent
-- `/Applications/DoubaoHotkeyBridge.app`
-- `~/Applications/DoubaoHotkeyBridge.app`
-
-用户偏好设置和系统辅助功能授权不会被脚本删除。
-
-## 隐私
-
-本工具只在本机运行，不访问网络，不上传数据。
-
-它监听你配置的全局快捷键，并在触发后发送你配置的目标快捷键。
+它会退出 Qiao，删除 `/Applications/Qiao.app` 和 `~/Applications/Qiao.app`，残留的旧版 Doubao Hotkey Bridge 也一并移除。设置和日志保留。

@@ -3,16 +3,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "DoubaoHotkeyBridge",
+    name: "Qiao",
     platforms: [
-        .macOS(.v13)
+        // The settings window uses SwiftUI APIs from macOS 14, as Dukou does.
+        .macOS(.v14)
     ],
     products: [
-        .executable(name: "doubao-hotkey-bridge", targets: ["DoubaoHotkeyBridge"])
+        .executable(name: "Qiao", targets: ["Qiao"])
     ],
     targets: [
         .executableTarget(
-            name: "DoubaoHotkeyBridge",
+            name: "Qiao",
+            swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("ApplicationServices"),

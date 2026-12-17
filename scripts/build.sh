@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "$0")/common.sh"
 
-cd "$(dirname "$0")/.."
-swift build -c release
+cd "$ROOT"
+swift build -c release --scratch-path "$SCRATCH"
 
-echo ".build/release/doubao-hotkey-bridge"
+echo "$SCRATCH/release/Qiao"
