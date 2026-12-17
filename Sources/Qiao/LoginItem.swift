@@ -46,7 +46,11 @@ final class LoginItem: ObservableObject {
         guard !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)
         refresh()
-        if status == .notRegistered { setEnabled(true) }
+        // A freshly installed app often reads `.notFound` rather than
+        // `.notRegistered` until it has registered once, so anything short of
+        // enabled (or already waiting for approval) gets registered.
+        if status != .enabled && status != .requiresApproval { setEnabled(true) }
+        if let lastError { Logger.shared.write("Could not add the login item: \(lastError)") }
     }
 
     static func openLoginItemsSettings() {

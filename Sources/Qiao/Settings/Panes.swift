@@ -174,7 +174,7 @@ struct PermissionPane: View {
                     if model.isTrusted {
                         PillButton(title: "打开系统设置…", action: AppModel.openAccessibilitySettings)
                     } else {
-                        PillButton(title: "去授权…", prominent: true, action: model.requestPermission)
+                        PillButton(title: "引导授权", prominent: true, action: model.guidePermission)
                     }
                 }
                 .padding(14)
@@ -182,13 +182,13 @@ struct PermissionPane: View {
             }
 
             if !model.isTrusted {
-                SettingsSection(title: "三步授权") {
+                SettingsSection(title: "怎么授权") {
                     SettingsCard {
-                        Step(number: 1, text: "点「去授权…」，系统设置会打开「辅助功能」。")
+                        Step(number: 1, text: "点「引导授权」，系统设置会打开「辅助功能」，旁边有一张卡片。")
                         CardDivider()
-                        Step(number: 2, text: "打开 Qiao 旁边的开关。")
+                        Step(number: 2, text: "把卡片上的 Qiao 拖进列表，打开它的开关。")
                         CardDivider()
-                        Step(number: 3, text: "回到这里，状态会自己变成已授权。")
+                        Step(number: 3, text: "卡片打勾后自己消失，这里也会变成已授权。")
                     }
                 }
             }

@@ -37,6 +37,25 @@ enum Palette {
 enum Motion {
     static let spring = Animation.spring(response: 0.26, dampingFraction: 0.86)
     static let hover = Animation.easeOut(duration: 0.12)
+
+    /// A floating panel arriving (the permission guide), as in Dukou.
+    static let panelIn: TimeInterval = 0.18
+    /// Holding station with a window somebody else is dragging.
+    static let follow: TimeInterval = 0.18
+
+    /// For AppKit code, which has no SwiftUI environment to read.
+    static var systemReducesMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    /// Window animations collapse to nothing under reduce motion.
+    static func duration(_ seconds: TimeInterval) -> TimeInterval {
+        systemReducesMotion ? 0 : seconds
+    }
+
+    static func reduced(_ animation: Animation, _ reduce: Bool = systemReducesMotion) -> Animation {
+        reduce ? .easeOut(duration: 0.12) : animation
+    }
 }
 
 enum Metrics {

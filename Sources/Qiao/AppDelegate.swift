@@ -61,6 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quiet = options.background || LoginItem.launchedAtLogin
         if !model.isTrusted {
             settings.show(.permission)
+            // Opened by the user: take them straight to the list. A login
+            // launch only shows the pane; System Settings jumping up at every
+            // login would be worse than the missing grant.
+            if !quiet { model.guidePermission() }
         } else if model.hidesStatusItem && !quiet {
             settings.show(.general)
         }

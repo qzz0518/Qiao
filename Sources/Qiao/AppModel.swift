@@ -37,6 +37,7 @@ final class AppModel: ObservableObject {
     /// A screenshot run: draws everything, registers nothing, sends nothing.
     let isPreview: Bool
     let loginItem = LoginItem()
+    private let guide = AccessibilityGuide()
 
     private static let hidesStatusItemKey = "hideStatusItem"
     private let hotkeys = HotkeyController()
@@ -49,7 +50,12 @@ final class AppModel: ObservableObject {
         hidesStatusItem = UserDefaults.standard.bool(forKey: Self.hidesStatusItemKey)
         isTrusted = Self.checkTrusted()
         hotkeys.onFire = { [weak self] in
-            self?.fireCount += 1
+            guard let self else { return }
+            self.fireCount += 1
+            // The trigger was heard but no key can be sent: the moment the
+            // user notices, so that is when to show them the way.
+            self.refreshPermission()
+            if !self.isTrusted { self.guidePermission() }
         }
     }
 
@@ -120,12 +126,12 @@ final class AppModel: ObservableObject {
 
     // MARK: Permission
 
-    func requestPermission() {
-        // Puts the app into the Accessibility list (switched off) and shows the
-        // system's own prompt, so the user only has to flip the switch.
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-        if !CGPreflightPostEventAccess() { _ = CGRequestPostEventAccess() }
-        Self.openAccessibilitySettings()
+    /// Opens System Settings at Accessibility with a card beside the list that
+    /// holds Qiao, ready to drag in — unless the grant is already there.
+    func guidePermission() {
+        refreshPermission()
+        guard !isTrusted, !isPreview else { return }
+        guide.present()
     }
 
     static func openAccessibilitySettings() {
@@ -142,7 +148,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private static func checkTrusted() -> Bool {
+    static func checkTrusted() -> Bool {
         AXIsProcessTrusted() && CGPreflightPostEventAccess()
     }
 
