@@ -241,7 +241,7 @@ struct AboutPane: View {
                 .font(.system(size: 13))
                 .padding(.top, 6)
             HStack(spacing: 10) {
-                LinkPill(url: "https://github.com/qzz0518/doubao-hotkey-bridge", label: "GitHub") {
+                LinkPill(url: "https://github.com/qzz0518/Qiao", label: "GitHub") {
                     GitHubGlyph().fill(.primary).frame(width: 13.5, height: 13.5)
                 }
                 LinkPill(url: "https://x.com/zerah_eth", label: "zerah_eth") {

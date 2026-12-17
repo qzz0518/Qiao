@@ -33,7 +33,7 @@
 
 需要 macOS 14 或更高版本。
 
-在 [Releases](https://github.com/qzz0518/doubao-hotkey-bridge/releases) 下载 DMG，把 Qiao 拖进「应用程序」。安装包是经 Apple 公证的 Universal 2 版本。
+在 [Releases](https://github.com/qzz0518/Qiao/releases) 下载 DMG，把 Qiao 拖进「应用程序」。安装包是经 Apple 公证的 Universal 2 版本。
 
 第一次打开时，Qiao 会把自己加进登录项，之后登录自动启动；不需要的话在「通用 → 登录时启动」关掉。
 
