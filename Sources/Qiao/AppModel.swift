@@ -112,7 +112,7 @@ final class AppModel: ObservableObject {
         if shortcut.modifiers.isEmpty && !KeyCatalog.isFunctionKey(keyCode) {
             return "单独一个键会占掉正常打字，请加上 ⌘、⌥ 或 ⌃。"
         }
-        if shortcut == config.output {
+        if shortcut.sameKeys(as: config.output) {
             return "触发和输出不能是同一个快捷键。"
         }
         return nil
@@ -121,7 +121,7 @@ final class AppModel: ObservableObject {
     /// Why `shortcut` cannot be the output, or nil if it can.
     func outputProblem(_ shortcut: Shortcut) -> String? {
         // Sending the trigger would fire the trigger, forever.
-        shortcut == config.trigger ? "触发和输出不能是同一个快捷键。" : nil
+        shortcut.sameKeys(as: config.trigger) ? "触发和输出不能是同一个快捷键。" : nil
     }
 
     // MARK: Permission

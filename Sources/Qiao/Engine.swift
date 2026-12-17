@@ -58,24 +58,55 @@ enum Modifier: String, Codable, CaseIterable {
         }
     }
 
-    /// The left-hand key. Doubao listens for the left Control specifically.
-    var keyCode: CGKeyCode {
+    /// The key itself, left- or right-hand.
+    func keyCode(right: Bool) -> CGKeyCode {
         switch self {
-        case .control: return 0x3b
-        case .option: return 0x3a
-        case .command: return 0x37
-        case .shift: return 0x38
+        case .control: return right ? 0x3e : 0x3b
+        case .option: return right ? 0x3d : 0x3a
+        case .command: return right ? 0x36 : 0x37
+        case .shift: return right ? 0x3c : 0x38
+        }
+    }
+
+    /// The device-dependent bit a real keyboard sets beside the generic flag
+    /// (`NX_DEVICELCTLKEYMASK` and friends). It is the only thing that says
+    /// *which* Control is down, and apps that tell the sides apart read it:
+    /// Doubao ignored a synthesized ⌃J without it and starts on one with it
+    /// (measured 2026-12-18).
+    func deviceFlag(right: Bool) -> UInt64 {
+        switch self {
+        case .control: return right ? 0x2000 : 0x0001
+        case .shift: return right ? 0x0004 : 0x0002
+        case .command: return right ? 0x0010 : 0x0008
+        case .option: return right ? 0x0040 : 0x0020
         }
     }
 
     static func from(_ flags: NSEvent.ModifierFlags) -> [Modifier] {
         allCases.filter { flags.contains($0.eventFlag) }
     }
+
+    /// The modifiers held on the right only, read from an event's device bits.
+    /// With both sides of one modifier down, it counts as left.
+    static func rightHanded(_ flags: NSEvent.ModifierFlags) -> [Modifier] {
+        let raw = UInt64(flags.rawValue)
+        return allCases.filter {
+            flags.contains($0.eventFlag) && raw & $0.deviceFlag(right: true) != 0 && raw & $0.deviceFlag(right: false) == 0
+        }
+    }
 }
 
 struct Shortcut: Codable, Equatable {
     var modifiers: [Modifier]
     var keyCode: UInt16?
+    /// The modifiers meant on the right-hand side; every other one is the
+    /// left-hand key. Only the output uses it — a registered hot key fires for
+    /// either side. Absent in settings saved before 2.1, which meant left.
+    var rightModifiers: [Modifier]? = nil
+
+    func isRight(_ modifier: Modifier) -> Bool {
+        rightModifiers?.contains(modifier) ?? false
+    }
 
     /// Modifiers in the order macOS menus print them: ⌃⌥⇧⌘.
     var orderedModifiers: [Modifier] {
@@ -93,6 +124,20 @@ struct Shortcut: Codable, Equatable {
         caps.isEmpty ? "未设置" : caps.joined()
     }
 
+    /// Caps that name the side, the way Doubao's own setting does: `左⌃` `J`.
+    var sidedCaps: [String] {
+        orderedModifiers.map { (isRight($0) ? "右" : "左") + $0.symbol } + (keyName.map { [$0] } ?? [])
+    }
+
+    var sidedDisplayName: String {
+        sidedCaps.isEmpty ? "未设置" : sidedCaps.joined()
+    }
+
+    /// The same keys whichever side they are on — what a hot key sees.
+    func sameKeys(as other: Shortcut) -> Bool {
+        Set(modifiers) == Set(other.modifiers) && keyCode == other.keyCode
+    }
+
     var carbonModifiers: UInt32 {
         modifiers.reduce(UInt32(0)) { result, modifier in
             result | modifier.carbonFlag
@@ -106,7 +151,8 @@ struct Shortcut: Codable, Equatable {
     }
 
     static func == (lhs: Shortcut, rhs: Shortcut) -> Bool {
-        Set(lhs.modifiers) == Set(rhs.modifiers) && lhs.keyCode == rhs.keyCode
+        lhs.sameKeys(as: rhs)
+            && Set(lhs.modifiers.filter(lhs.isRight)) == Set(rhs.modifiers.filter(rhs.isRight))
     }
 }
 
@@ -119,8 +165,9 @@ struct BridgeConfig: Codable, Equatable {
 
     static let defaultValue = BridgeConfig(
         trigger: Shortcut(modifiers: [.command], keyCode: UInt16(kVK_ANSI_O)),
-        output: Shortcut(modifiers: [.control], keyCode: nil),
-        repeatCount: 2,
+        // Doubao's hands-free voice input: left Control + J, pressed once.
+        output: Shortcut(modifiers: [.control], keyCode: UInt16(kVK_ANSI_J)),
+        repeatCount: 1,
         holdMilliseconds: 50,
         gapMilliseconds: 10
     )
@@ -128,18 +175,14 @@ struct BridgeConfig: Codable, Equatable {
     static let repeatRange = 1...10
     static let millisecondRange = 10...500
 
-    /// What the bridge does, in one line: `⌘O → ⌃⌃`. A bare modifier repeated is
-    /// drawn repeated, which is how the Doubao setting itself reads; anything
-    /// with a key gets a count instead, because `⌘V⌘V` reads as noise.
+    /// What the bridge does, in one line: `⌘O → 左⌃J`. The output names its
+    /// sides, because the target app tells them apart; the trigger cannot.
     var summary: String {
         "\(trigger.displayName) → \(outputSummary)"
     }
 
     var outputSummary: String {
-        if output.keyCode == nil, output.modifiers.count == 1, repeatCount <= 3 {
-            return String(repeating: output.displayName, count: repeatCount)
-        }
-        return repeatCount == 1 ? output.displayName : "\(output.displayName) ×\(repeatCount)"
+        repeatCount == 1 ? output.sidedDisplayName : "\(output.sidedDisplayName) ×\(repeatCount)"
     }
 }
 
@@ -273,32 +316,43 @@ final class ShortcutPoster {
         }
     }
 
+    /// Every flag word is built the way a real keyboard's is: the generic
+    /// modifier flags, the device bit for the side of each held modifier, and
+    /// the non-coalesced bit.
     private func tap(_ shortcut: Shortcut, hold: useconds_t) {
         let orderedModifiers = Modifier.allCases.filter { shortcut.modifiers.contains($0) }
-        var activeFlags = CGEventFlags()
+        var generic = CGEventFlags()
+        var device: UInt64 = 0
+        func flags() -> CGEventFlags {
+            CGEventFlags(rawValue: generic.rawValue | device | 0x100)
+        }
 
         for modifier in orderedModifiers {
-            activeFlags.insert(modifier.cgFlag)
-            postModifier(modifier, keyDown: true, flags: activeFlags)
+            let right = shortcut.isRight(modifier)
+            generic.insert(modifier.cgFlag)
+            device |= modifier.deviceFlag(right: right)
+            postModifier(modifier.keyCode(right: right), keyDown: true, flags: flags())
         }
 
         if let keyCode = shortcut.keyCode {
-            postKey(CGKeyCode(keyCode), keyDown: true, flags: activeFlags)
+            postKey(CGKeyCode(keyCode), keyDown: true, flags: flags())
             usleep(hold)
-            postKey(CGKeyCode(keyCode), keyDown: false, flags: activeFlags)
+            postKey(CGKeyCode(keyCode), keyDown: false, flags: flags())
         } else {
             usleep(hold)
         }
 
         for modifier in orderedModifiers.reversed() {
-            activeFlags.remove(modifier.cgFlag)
-            postModifier(modifier, keyDown: false, flags: activeFlags)
+            let right = shortcut.isRight(modifier)
+            generic.remove(modifier.cgFlag)
+            device &= ~modifier.deviceFlag(right: right)
+            postModifier(modifier.keyCode(right: right), keyDown: false, flags: flags())
         }
     }
 
-    private func postModifier(_ modifier: Modifier, keyDown: Bool, flags: CGEventFlags) {
+    private func postModifier(_ keyCode: CGKeyCode, keyDown: Bool, flags: CGEventFlags) {
         let source = CGEventSource(stateID: .hidSystemState)
-        let event = CGEvent(keyboardEventSource: source, virtualKey: modifier.keyCode, keyDown: keyDown)
+        let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: keyDown)
         event?.type = .flagsChanged
         event?.flags = flags
         event?.post(tap: .cghidEventTap)
@@ -342,7 +396,7 @@ final class HotkeyController {
     }
 
     func testOutput() {
-        Logger.shared.write("Manual test output: \(config.output.displayName), repeat \(config.repeatCount)")
+        Logger.shared.write("Manual test output: \(config.outputSummary)")
         poster.post(
             config.output,
             repeatCount: config.repeatCount,
@@ -419,7 +473,7 @@ final class HotkeyController {
         guard now - lastFireAt >= 0.25 else { return }
         lastFireAt = now
 
-        Logger.shared.write("Trigger fired: \(config.trigger.displayName). Output: \(config.output.displayName) x\(config.repeatCount)")
+        Logger.shared.write("Trigger fired: \(config.trigger.displayName). Output: \(config.outputSummary)")
         onFire?()
         scheduleOutputAfterTriggerRelease(config)
     }
@@ -458,8 +512,10 @@ final class HotkeyController {
             return true
         }
 
+        // The mouse software may press either side.
         return shortcut.modifiers.contains { modifier in
-            CGEventSource.keyState(.hidSystemState, key: modifier.keyCode)
+            CGEventSource.keyState(.hidSystemState, key: modifier.keyCode(right: false))
+                || CGEventSource.keyState(.hidSystemState, key: modifier.keyCode(right: true))
         }
     }
 }

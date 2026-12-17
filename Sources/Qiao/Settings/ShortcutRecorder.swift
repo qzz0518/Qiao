@@ -6,11 +6,13 @@ import SwiftUI
 /// and a 60-item key menu.
 ///
 /// A bare modifier counts as a shortcut when `allowsModifierOnly` is set: press
-/// and release Control on its own and the output becomes `⌃`, which is the
-/// whole point of this app. ⎋ on its own cancels.
+/// and release Control on its own and the output becomes `左⌃`. With `sided`,
+/// the side of each modifier is recorded and shown, because the output has to
+/// match what the target app listens for. ⎋ on its own cancels.
 struct ShortcutRecorder: View {
     @Binding var shortcut: Shortcut
     var allowsModifierOnly = false
+    var sided = false
     /// Why a candidate is refused, or nil to accept it.
     var problem: (Shortcut) -> String?
     let onRecordingChange: (Bool) -> Void
@@ -24,15 +26,16 @@ struct ShortcutRecorder: View {
             Button(action: toggle) {
                 HStack(spacing: 8) {
                     if capture.isRecording {
-                        if capture.held.isEmpty {
+                        if capture.held.modifiers.isEmpty {
                             Text(allowsModifierOnly ? "按下快捷键或单个修饰键…" : "按下快捷键…")
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(.secondary)
                         } else {
-                            Keycaps(caps: capture.held.map(\.symbol))
+                            Keycaps(caps: sided ? capture.held.sidedCaps : capture.held.caps)
                         }
                     } else {
-                        Keycaps(caps: shortcut.caps.isEmpty ? ["–"] : shortcut.caps)
+                        let caps = sided ? shortcut.sidedCaps : shortcut.caps
+                        Keycaps(caps: caps.isEmpty ? ["–"] : caps)
                     }
                     Image(systemName: capture.isRecording ? "xmark.circle.fill" : "record.circle")
                         .font(.system(size: 12, weight: .semibold))
@@ -52,7 +55,7 @@ struct ShortcutRecorder: View {
             .buttonStyle(.plain)
             .onHover { hovering in withAnimation(Motion.hover) { self.hovering = hovering } }
             .help(capture.isRecording ? "按 ⎋ 取消" : "点按后按下新的快捷键")
-            .accessibilityLabel(capture.isRecording ? "正在录制快捷键" : "快捷键 \(shortcut.displayName)")
+            .accessibilityLabel(capture.isRecording ? "正在录制快捷键" : "快捷键 \(sided ? shortcut.sidedDisplayName : shortcut.displayName)")
             .accessibilityHint("点按后按下新的快捷键")
 
             if let message {
@@ -84,7 +87,10 @@ struct ShortcutRecorder: View {
         onRecordingChange(true)
         capture.start(allowsModifierOnly: allowsModifierOnly) { result in
             switch result {
-            case .recorded(let candidate):
+            case .recorded(var candidate):
+                // A registered hot key fires for either side, so the trigger
+                // keeps none.
+                if !sided { candidate.rightModifiers = nil }
                 if let problem = problem(candidate) {
                     message = problem
                 } else {
@@ -111,8 +117,8 @@ final class ShortcutCapture: ObservableObject {
     }
 
     @Published private(set) var isRecording = false
-    /// The modifiers held right now, drawn live while recording.
-    @Published private(set) var held: [Modifier] = []
+    /// The modifiers held right now, with their sides, drawn live while recording.
+    @Published private(set) var held = Shortcut(modifiers: [], keyCode: nil)
 
     /// Only one recorder listens at a time: two monitors would fight over
     /// the same key press, and the first would swallow it.
@@ -120,6 +126,7 @@ final class ShortcutCapture: ObservableObject {
 
     private var monitor: Any?
     private var peak: Set<Modifier> = []
+    private var peakRight: Set<Modifier> = []
     private var allowsModifierOnly = false
     private var completion: ((Result) -> Void)?
 
@@ -130,7 +137,8 @@ final class ShortcutCapture: ObservableObject {
         self.allowsModifierOnly = allowsModifierOnly
         self.completion = completion
         peak = []
-        held = []
+        peakRight = []
+        held = Shortcut(modifiers: [], keyCode: nil)
         isRecording = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             self?.handle(event) ?? event
@@ -150,13 +158,15 @@ final class ShortcutCapture: ObservableObject {
 
     private func handle(_ event: NSEvent) -> NSEvent? {
         let modifiers = Modifier.from(event.modifierFlags)
+        let right = Modifier.rightHanded(event.modifierFlags)
         switch event.type {
         case .flagsChanged:
-            held = [.control, .option, .shift, .command].filter { modifiers.contains($0) }
+            held = Shortcut(modifiers: modifiers, keyCode: nil, rightModifiers: right)
             if modifiers.isEmpty {
                 // Everything let go without a key: a modifier-only shortcut.
                 if !peak.isEmpty {
-                    let candidate = Shortcut(modifiers: Array(peak), keyCode: nil)
+                    let sides = peak.intersection(peakRight)
+                    let candidate = Shortcut(modifiers: Array(peak), keyCode: nil, rightModifiers: sides.isEmpty ? nil : Array(sides))
                     if allowsModifierOnly {
                         finish(.recorded(candidate))
                     } else {
@@ -165,6 +175,7 @@ final class ShortcutCapture: ObservableObject {
                 }
             } else {
                 peak.formUnion(modifiers)
+                peakRight.formUnion(right)
             }
             return nil
         case .keyDown:
@@ -176,7 +187,7 @@ final class ShortcutCapture: ObservableObject {
                 finish(.refused("不支持这个按键，换一个试试。"))
                 return nil
             }
-            finish(.recorded(Shortcut(modifiers: modifiers, keyCode: event.keyCode)))
+            finish(.recorded(Shortcut(modifiers: modifiers, keyCode: event.keyCode, rightModifiers: right.isEmpty ? nil : right)))
             return nil
         default:
             return event
@@ -189,8 +200,9 @@ final class ShortcutCapture: ObservableObject {
         monitor = nil
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
         isRecording = false
-        held = []
+        held = Shortcut(modifiers: [], keyCode: nil)
         peak = []
+        peakRight = []
         let completion = completion
         self.completion = nil
         completion?(result)

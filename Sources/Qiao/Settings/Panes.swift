@@ -24,18 +24,19 @@ struct ShortcutPane: View {
                 }
             }
 
-            SettingsSection(title: "输出", subtitle: "豆包的免按模式设成左 Control 时，这里录一下单独的 ⌃。") {
+            SettingsSection(title: "输出", subtitle: "和豆包「免按模式」的快捷键保持一致，默认是 左⌃ + J。豆包分左右修饰键，这里录的时候也会记下是哪一边。") {
                 SettingsCard {
                     SettingRow(title: "输出快捷键") {
                         ShortcutRecorder(
                             shortcut: $model.config.output,
                             allowsModifierOnly: true,
+                            sided: true,
                             problem: model.outputProblem,
                             onRecordingChange: recording
                         )
                     }
                     CardDivider()
-                    SettingRow(title: "重复次数", subtitle: "免按模式要双击，所以是 2。") {
+                    SettingRow(title: "重复次数", subtitle: "按一次就是 1。旧版豆包要双击单独的 ⌃ 时设成 2。") {
                         NumberStepper(value: $model.config.repeatCount, range: BridgeConfig.repeatRange)
                     }
                     CardDivider()
@@ -57,7 +58,7 @@ struct ShortcutPane: View {
                 }
                 if model.config != .defaultValue {
                     CardDivider()
-                    SettingRow(title: "恢复默认", subtitle: "⌘O → ⌃⌃，按下 50 ms，间隔 10 ms。") {
+                    SettingRow(title: "恢复默认", subtitle: "⌘O → 左⌃J，按下 50 ms，间隔 10 ms。") {
                         PillButton(title: "恢复") {
                             withAnimation(Motion.spring) { model.config = .defaultValue }
                         }
