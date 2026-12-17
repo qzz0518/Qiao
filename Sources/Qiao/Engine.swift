@@ -233,26 +233,15 @@ final class ConfigStore: @unchecked Sendable {
 
     private let key = "bridgeConfig"
 
-    /// Qiao used to be Doubao Hotkey Bridge, with its settings under this
-    /// bundle id. The first launch under the new name carries them over.
-    private let legacyDomain = "com.local.doubao-hotkey-bridge"
-
     func load() -> BridgeConfig {
         guard
-            let data = UserDefaults.standard.data(forKey: key) ?? migrateLegacy(),
+            let data = UserDefaults.standard.data(forKey: key),
             let config = try? JSONDecoder().decode(BridgeConfig.self, from: data)
         else {
             return .defaultValue
         }
 
         return config
-    }
-
-    private func migrateLegacy() -> Data? {
-        guard let data = UserDefaults(suiteName: legacyDomain)?.data(forKey: key) else { return nil }
-        UserDefaults.standard.set(data, forKey: key)
-        Logger.shared.write("Carried settings over from \(legacyDomain).")
-        return data
     }
 
     func save(_ config: BridgeConfig) {

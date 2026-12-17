@@ -39,8 +39,8 @@ final class LoginItem: ObservableObject {
     }
 
     /// A bridge that is not running bridges nothing, so the first launch turns
-    /// this on once — the old install script did the same with a LaunchAgent.
-    /// macOS announces the new login item itself, and 通用 turns it off.
+    /// this on once. macOS announces the new login item itself, and 通用 turns
+    /// it off.
     func enableOnFirstLaunch() {
         let key = "didSetUpLoginItem"
         guard !UserDefaults.standard.bool(forKey: key) else { return }

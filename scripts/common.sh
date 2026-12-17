@@ -25,11 +25,6 @@ APP_NAME="Qiao"
 SOURCE_INFO="$ROOT/Resources/Info.plist"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$SOURCE_INFO")"
 
-# What the app was called before it became Qiao. Install and uninstall clean
-# these up so an old copy never fights the new one for the hotkey.
-LEGACY_LABEL="com.local.doubao-hotkey-bridge"
-LEGACY_APP="DoubaoHotkeyBridge.app"
-
 # The Developer ID identity in the login keychain, if there is one.
 developer_id() {
   security find-identity -v -p codesigning 2>/dev/null | awk '/Developer ID Application:/ {print $2; exit}'

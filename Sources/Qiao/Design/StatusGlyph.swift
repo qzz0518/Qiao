@@ -2,8 +2,7 @@ import AppKit
 
 /// The menu bar glyph: the app icon's bunny, drawn rather than picked from SF
 /// Symbols, so the menu bar and the icon (`Resources/AppIcon-artwork.png`)
-/// speak the same language. It replaces the old `⌃⌃` text title — the two
-/// ears are what is left of it.
+/// speak the same language.
 ///
 /// Geometry is in points, y up, 18 × 18. Edges the eye reads as "the" edge — the
 /// eyes, the head's base — land on integers, so the 1x rasterisation stays crisp

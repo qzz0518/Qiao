@@ -2,8 +2,7 @@ import AppKit
 import Carbon
 import SwiftUI
 
-/// Click, press the shortcut, done. Replaces the old row of modifier checkboxes
-/// and a 60-item key menu.
+/// Click, press the shortcut, done.
 ///
 /// A bare modifier counts as a shortcut when `allowsModifierOnly` is set: press
 /// and release Control on its own and the output becomes `左⌃`. With `sided`,

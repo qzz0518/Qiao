@@ -36,7 +36,7 @@ struct ShortcutPane: View {
                         )
                     }
                     CardDivider()
-                    SettingRow(title: "重复次数", subtitle: "按一次就是 1。旧版豆包要双击单独的 ⌃ 时设成 2。") {
+                    SettingRow(title: "重复次数") {
                         NumberStepper(value: $model.config.repeatCount, range: BridgeConfig.repeatRange)
                     }
                     CardDivider()
